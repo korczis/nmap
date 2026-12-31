@@ -36,6 +36,11 @@ list of the most common options, which are discussed in depth in [the man
 page](https://nmap.org/book/man.html). Users who prefer a graphical interface
 can use the included [Zenmap front-end](https://nmap.org/zenmap/).
 
+Source metadata
+---------------
+The optional [read-only MCP server](mcp/README.md) reports this checkout's version,
+documentation links and build declarations. It works offline without an Nmap binary.
+
 Contributing
 ------------
 Information about filing bug reports and contributing to the Nmap project can

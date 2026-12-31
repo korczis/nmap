@@ -1,0 +1,53 @@
+# Source metadata over MCP
+
+The standalone `nmap-metadata` binary answers three questions over
+[MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+It embeds the source inputs when compiled. Rebuild after a source change. An installed copy
+of Nmap may have a different version or configuration.
+
+| Tool | Source | Answer |
+| --- | --- | --- |
+| `nmap_system_version` | [nmap.h](../nmap.h) | Default version and build number |
+| `nmap_documentation` | [README.md](../README.md) | Documentation, license and contribution links |
+| `nmap_build_configuration` | [configure.ac](../configure.ac) | Autoconf minimum and output names |
+
+The binary has no dependency on a built scanner. It reads no files at runtime, makes no
+network requests and launches no processes. Missing or ambiguous declarations stop startup.
+Calls take an empty object `{}` and return structured JSON plus a text copy. All other tool
+names and extra arguments are rejected.
+
+## Connect a client
+
+Build the package from the root of this checkout using Rust and Cargo.
+
+```sh
+(cd mcp && cargo build --release --locked)
+./mcp/target/release/nmap-metadata --catalog
+```
+
+Use [the client example](../examples/clients/mcp.json) from the repository root.
+For clients that start in a different directory, set `command` to the absolute path of
+the binary. Keep `args` empty. The `--catalog` option prints the tool definitions and exits.
+
+## Verify the metadata
+
+The [Rust MCP SDK](https://docs.rs/rmcp/) derives each output schema from the Rust type
+that supplies its answer. The tests start the binary, negotiate a session, call every tool
+and compare discovery with the [generated catalog](../docs/generated/mcp-tools.json).
+After a deliberate schema change, rebuild and regenerate the catalog from the repository root.
+
+```sh
+./mcp/target/release/nmap-metadata --catalog > docs/generated/mcp-tools.json
+```
+
+Run the checks from the package directory. The benchmark includes process startup.
+
+```sh
+cd mcp
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo install cargo-llvm-cov --version 0.9.1 --locked
+cargo llvm-cov --locked --fail-under-lines 100 --fail-under-functions 100
+cargo bench --locked --bench catalog
+```

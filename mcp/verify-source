@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Compare the complete checksum stream with Git blobs, without reading the working tree.
+set -euo pipefail
+
+if (( $# > 1 )); then
+  echo 'Usage: nmap-metadata --source-checksums | mcp/verify-source [revision]' >&2
+  exit 2
+fi
+
+export GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
+commit=$(git rev-parse --verify --end-of-options "${1-HEAD}^{commit}")
+expected=''
+for file in nmap.h README.md configure.ac; do
+  digest=$(git cat-file blob "$commit:$file" | shasum -a 256 -b)
+  expected+="${digest%% *} *$file"$'\n'
+done
+
+if ! cmp -s - <(printf '%s' "$expected"); then
+  echo "Source checksums do not match $commit" >&2
+  exit 1
+fi
+echo "All three source inputs match $commit"

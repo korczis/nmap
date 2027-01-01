@@ -16,6 +16,21 @@ use rmcp::{
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+const HEADER: &str = include_str!("../../nmap.h");
+const README: &str = include_str!("../../README.md");
+const CONFIGURE: &str = include_str!("../../configure.ac");
+
+fn print_source_checksums() {
+    for (name, contents) in [
+        ("nmap.h", HEADER),
+        ("README.md", README),
+        ("configure.ac", CONFIGURE),
+    ] {
+        println!("{:x} *{name}", Sha256::digest(contents.as_bytes()));
+    }
+}
 
 struct Record {
     tool: Tool,
@@ -56,7 +71,7 @@ struct Metadata {
 
 impl Metadata {
     fn load() -> Result<Self, String> {
-        let version = source::version(include_str!("../../nmap.h"))?;
+        let version = source::version(HEADER)?;
         Ok(Self {
             version: version.version.clone(),
             records: [
@@ -70,13 +85,13 @@ impl Metadata {
                     "nmap_documentation",
                     "Project documentation",
                     "List the documentation, licensing and contribution references in README.md.",
-                    source::documentation(include_str!("../../README.md"))?,
+                    source::documentation(README)?,
                 ),
                 Record::new(
                     "nmap_build_configuration",
                     "Build declarations",
                     "Read the Autoconf minimum version and declared outputs from configure.ac.",
-                    source::build(include_str!("../../configure.ac"))?,
+                    source::build(CONFIGURE)?,
                 ),
             ],
         })
@@ -134,7 +149,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let catalog = json!({ "tools": metadata.catalog().tools });
             println!("{}", serde_json::to_string_pretty(&catalog)?);
         }
-        _ => return Err("Usage: nmap-metadata [--catalog]".into()),
+        (Some(flag), None) if flag == "--source-checksums" => print_source_checksums(),
+        _ => return Err("Usage: nmap-metadata [--catalog | --source-checksums]".into()),
     }
     Ok(())
 }

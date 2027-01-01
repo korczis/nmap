@@ -31,6 +31,18 @@ the binary. Keep `args` empty. The `--catalog` option prints the tool definition
 
 ## Verify the metadata
 
+To compare an installed binary with a clean checkout, run this from the checkout root.
+
+```sh
+nmap-metadata --source-checksums | shasum -a 256 -c -
+```
+
+The command prints SHA-256 checksums for the exact bytes of `nmap.h`, `README.md` and
+`configure.ac` embedded at build time. On Linux you can also use `sha256sum -c -`.
+Local edits or line ending changes will produce a mismatch even when the reported version
+stays the same. These checks cover only the three inputs. They do not authenticate the binary
+or identify a unique Git commit. Keep the flag out of the MCP client configuration.
+
 The [Rust MCP SDK](https://docs.rs/rmcp/) derives each output schema from the Rust type
 that supplies its answer. The tests start the binary, negotiate a session, call every tool
 and compare discovery with the [generated catalog](../docs/generated/mcp-tools.json).

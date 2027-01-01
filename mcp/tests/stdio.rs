@@ -1,9 +1,35 @@
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_nmap-metadata");
 const CATALOG: &str = include_str!("../../docs/generated/mcp-tools.json");
+
+#[test]
+fn checksums_match_the_three_source_files_outside_the_checkout() {
+    let output = Command::new(SERVER)
+        .arg("--source-checksums")
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut expected = String::new();
+    for name in ["nmap.h", "README.md", "configure.ac"] {
+        let bytes = std::fs::read(root.join(name)).unwrap();
+        expected.push_str(&format!("{:x} *{name}\n", Sha256::digest(bytes)));
+    }
+    assert_eq!(output.stdout, expected.as_bytes());
+    let invalid = Command::new(SERVER)
+        .args(["--source-checksums", "other"])
+        .output()
+        .unwrap();
+    assert!(!invalid.status.success());
+    assert!(invalid.stdout.is_empty());
+}
 
 #[test]
 fn export_is_reproducible_and_extra_flags_are_rejected() {

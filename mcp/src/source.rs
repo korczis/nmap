@@ -147,19 +147,24 @@ mod tests {
 
     #[test]
     fn spacing_cannot_hide_a_second_version_declaration() {
-        for duplicate in [
-            "#define NMAP_MAJOR\t7",
-            "# define NMAP_MINOR 03",
-            "#define  NMAP_SPECIAL \"RC\"",
-            "#define\tNMAP_BUILD 9",
-            "#define NMAP_BUILD",
+        for (duplicate, field) in [
+            ("#define NMAP_MAJOR\t7", "NMAP_MAJOR"),
+            ("# define NMAP_MINOR 03", "NMAP_MINOR"),
+            ("#define  NMAP_SPECIAL \"RC\"", "NMAP_SPECIAL"),
+            ("#define\tNMAP_BUILD 9", "NMAP_BUILD"),
+            ("#define NMAP_BUILD", "NMAP_BUILD"),
         ] {
-            assert!(
-                version(&format!("{HEADER}{duplicate}\n")).is_err(),
-                "{duplicate}"
-            );
+            let error = version(&format!("{HEADER}{duplicate}\n")).err();
+            assert_eq!(error, Some(format!("Expected one definition of {field}")));
         }
-        assert!(version(&HEADER.replace("\"\"", "RC")).is_err());
+    }
+
+    #[test]
+    fn version_suffix_requires_both_quotes() {
+        for invalid in ["RC", "\"RC", "RC\"", "\""] {
+            let error = version(&HEADER.replace("\"\"", invalid)).err();
+            assert_eq!(error.as_deref(), Some("Expected a quoted NMAP_SPECIAL"));
+        }
     }
 
     #[test]

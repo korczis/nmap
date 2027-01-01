@@ -83,14 +83,21 @@ pub fn documentation(readme: &str) -> Result<Documentation, String> {
 }
 
 pub fn build(configure: &str) -> Result<Build, String> {
+    let required = |prefix, suffix| {
+        let value = field(configure, prefix, suffix)?.trim();
+        if value.is_empty() {
+            return Err(format!("Empty declaration starting with {prefix}"));
+        }
+        Ok(value)
+    };
     let names = |key| -> Result<Vec<String>, String> {
-        Ok(field(configure, key, "])")?
+        Ok(required(key, "])")?
             .split_whitespace()
             .map(str::to_owned)
             .collect())
     };
     Ok(Build {
-        minimum_autoconf: field(configure, "AC_PREREQ(", ")")?.to_owned(),
+        minimum_autoconf: required("AC_PREREQ(", ")")?.to_owned(),
         headers: names("AC_CONFIG_HEADERS([")?,
         files: names("AC_CONFIG_FILES([")?,
     })
@@ -122,8 +129,19 @@ mod tests {
     }
 
     #[test]
+    fn empty_build_declarations_are_rejected() {
+        let input = "AC_PREREQ(2.71)\nAC_CONFIG_HEADERS([x.h])\nAC_CONFIG_FILES([Makefile])";
+        for value in ["2.71", "x.h", "Makefile"] {
+            for blank in ["", " \t "] {
+                let incomplete = input.replace(value, blank);
+                assert!(build(&incomplete).is_err(), "accepted {incomplete:?}");
+            }
+        }
+    }
+
+    #[test]
     fn build_declarations_preserve_order() {
-        let input = "AC_PREREQ(2.71)\nAC_CONFIG_HEADERS([x.h y.h])\n\
+        let input = "AC_PREREQ( 2.71 )\nAC_CONFIG_HEADERS([x.h y.h])\n\
             AC_CONFIG_FILES([Makefile lib/Makefile])\n";
         assert_eq!(
             json!(build(input).unwrap()),

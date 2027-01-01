@@ -1,0 +1,27 @@
+name: Repository supervision
+on:
+  pull_request:
+    paths: &inputs
+      - .ai/**
+      - .githooks/**
+      - .github/workflows/agent-context.yml
+      - .gitignore
+      - AGENTS.md
+      - CLAUDE.md
+      - GEMINI.md
+  push:
+    branches: [master]
+    paths: *inputs
+
+permissions:
+  contents: read
+
+jobs:
+  hooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: .githooks/test

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+# Give Majordomus the actual local objects Git will publish. Deletions have a zero ID.
+MAJORDOMUS_PUSHED=
+while read -r _local_ref oid _remote_ref _remote_oid; do
+  case "$oid" in
+    *[!0]*) MAJORDOMUS_PUSHED="${MAJORDOMUS_PUSHED:+$MAJORDOMUS_PUSHED }$oid" ;;
+  esac
+done
+export MAJORDOMUS_PUSHED
+majordomus finish --check

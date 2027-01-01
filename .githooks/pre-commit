@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export MAJORDOMUS_DOCTOR_CONTEXT=commit
+majordomus doctor

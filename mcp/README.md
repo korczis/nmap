@@ -64,10 +64,20 @@ After a deliberate schema change, rebuild and regenerate the catalog from the re
 ./mcp/target/release/nmap-metadata --catalog > docs/generated/mcp-tools.json
 ```
 
-Run the checks from the package directory. The benchmark includes process startup.
+Before publishing a lockfile change, run the dependency check from the package directory.
+It uses only the Rust standard library and checks the registry recorded for each dependency
+without fetching crates or printing source URLs. CI runs it before the first Cargo command.
 
 ```sh
 cd mcp
+mkdir -p target
+rustc --edition 2024 --test tests/registry.rs -o target/registry-tests
+./target/registry-tests
+```
+
+Run the remaining checks from the same directory. The benchmark includes process startup.
+
+```sh
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked

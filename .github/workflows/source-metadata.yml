@@ -37,3 +37,5 @@ jobs:
           cargo install cargo-llvm-cov --version 0.9.1 --locked
           cargo llvm-cov --locked --fail-under-lines 100 --fail-under-functions 100
           cargo bench --locked --bench catalog
+      - name: Compare release checksums with the checked-out commit
+        run: bash tests/verify-source.sh ./target/release/nmap-metadata

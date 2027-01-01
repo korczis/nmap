@@ -43,6 +43,17 @@ Local edits or line ending changes will produce a mismatch even when the reporte
 stays the same. These checks cover only the three inputs. They do not authenticate the binary
 or identify a unique Git commit. Keep the flag out of the MCP client configuration.
 
+To check a committed revision while keeping local edits, run the companion script from
+the repository root. It needs Bash, Git, `shasum` and `cmp`. It defaults to `HEAD`.
+
+```sh
+nmap-metadata --source-checksums | mcp/verify-source
+```
+
+Pass a local commit or tag as the script's only argument to check another revision.
+The script compares the full checksum list with the three Git blobs. It rejects missing,
+extra or changed entries and leaves the index and working tree alone.
+
 The [Rust MCP SDK](https://docs.rs/rmcp/) derives each output schema from the Rust type
 that supplies its answer. The tests start the binary, negotiate a session, call every tool
 and compare discovery with the [generated catalog](../docs/generated/mcp-tools.json).
@@ -62,4 +73,5 @@ cargo test --locked
 cargo install cargo-llvm-cov --version 0.9.1 --locked
 cargo llvm-cov --locked --fail-under-lines 100 --fail-under-functions 100
 cargo bench --locked --bench catalog
+bash tests/verify-source.sh ./target/release/nmap-metadata
 ```

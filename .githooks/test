@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+for file in AGENTS.md CLAUDE.md GEMINI.md .ai/README.md .ai/manifest.yaml .ai/repo/policy.yaml; do
+  test -s "$file"
+done
+git check-ignore -q --no-index .ai/local/state/ledger.jsonl
+test -z "$(git ls-files -- .ai/local/)"
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+cat > "$scratch/majordomus" <<'STUB'
+#!/bin/sh
+set -eu
+case "$*" in
+  doctor) test "$MAJORDOMUS_DOCTOR_CONTEXT" = commit ;;
+  'finish --check') test "$MAJORDOMUS_PUSHED" = "$EXPECTED" ;;
+  *) exit 99 ;;
+esac
+echo called
+exit "${RESULT:-0}"
+STUB
+chmod +x "$scratch/majordomus"
+export PATH="$scratch:$PATH"
+
+first=$(git rev-parse HEAD)
+second=$(git rev-parse 'HEAD^{tree}')
+zero=$(printf '%s' "$first" | tr '[:xdigit:]' 0)
+test "$(.githooks/pre-commit)" = called
+test "$(EXPECTED='' .githooks/pre-push </dev/null)" = called
+cat > "$scratch/updates" <<EOF
+refs/heads/first $first refs/heads/first $zero
+(delete) $zero refs/heads/old $first
+refs/tags/second $second refs/tags/second $zero
+EOF
+export EXPECTED="$first $second"
+test "$(.githooks/pre-push < "$scratch/updates")" = called
+
+for hook in pre-commit pre-push; do
+  status=0
+  RESULT=10 ".githooks/$hook" < "$scratch/updates" > /dev/null || status=$?
+  test "$status" = 10
+done
+echo 'Shared context, local state boundary and Git hooks verified.'

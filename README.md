@@ -46,3 +46,14 @@ Contributing
 Information about filing bug reports and contributing to the Nmap project can
 be found in the [HACKING](HACKING) and [CONTRIBUTING.md](CONTRIBUTING.md)
 files.
+
+## AI agents
+
+This repository is supervised by Majordomus. An agent starts at [AGENTS.md](AGENTS.md).
+The shared policy lives in [`.ai/repo/`](.ai/repo/). Each checkout keeps its own state
+under the ignored `.ai/local/` directory.
+
+With `majordomus` on your path, review the [Git hooks](.githooks/) and copy `pre-commit`
+and `pre-push` into the directory printed by `git rev-parse --git-path hooks` from the
+repository root. Preserve any existing hooks. Run `.githooks/test` to test the scripts
+and `majordomus doctor` to verify the installation.

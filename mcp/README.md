@@ -13,6 +13,7 @@ of Nmap may have a different version or configuration.
 
 The binary has no dependency on a built scanner. It reads no files at runtime, makes no
 network requests and launches no processes. Missing or ambiguous declarations stop startup.
+The Autoconf minimum version, header list and output file list must each contain a value.
 Calls take an empty object `{}` and return structured JSON plus a text copy. All other tool
 names and extra arguments are rejected.
 

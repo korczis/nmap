@@ -57,6 +57,35 @@ Pass a local commit or tag as the script's only argument to check another revisi
 The script compares the full checksum list with the three Git blobs. It rejects missing,
 extra or changed entries and leaves the index and working tree alone.
 
+## Check an installed copy offline
+
+Two reader builds can have identical source checksums even if the parser has changed.
+Save a receipt from the tested build before installing it. Run these commands from a
+clean checkout and keep the resulting directory with your release records.
+
+```sh
+binary=./mcp/target/release/nmap-metadata
+receipt=$(mktemp -d)
+git rev-parse HEAD > "$receipt/commit"
+shasum -a 256 -b < "$binary" | cut -d' ' -f1 > "$receipt/binary.sha256"
+"$binary" --source-checksums > "$receipt/sources.sha256"
+mcp/verify-install "$binary" "$receipt"
+```
+
+After installation, check the exact file on your path against the saved receipt.
+
+```sh
+mcp/verify-install "$(command -v nmap-metadata)" "$receipt"
+```
+
+The verifier reads the executable without running it. It checks the file digest, the
+recorded commit and the three source checksums against local Git objects. The revision
+defaults to `HEAD`. Pass a trusted commit or tag as a third argument to check an older
+release. Keep the receipt separate from the installed file. Anyone able to change both
+can replace both, so a matching receipt alone cannot establish who built the file.
+
+## Development checks
+
 The [Rust MCP SDK](https://docs.rs/rmcp/) derives each output schema from the Rust type
 that supplies its answer. The tests start the binary, negotiate a session, call every tool
 and compare discovery with the [generated catalog](../docs/generated/mcp-tools.json).

@@ -39,17 +39,34 @@ fn field<'a>(text: &'a str, prefix: &str, suffix: &str) -> Result<&'a str, Strin
 }
 
 pub fn version(header: &str) -> Result<Version, String> {
+    let definition = |name: &str| {
+        let mut values = header.lines().filter_map(|line| {
+            let line = line.trim().strip_prefix('#')?.trim_start();
+            let (directive, rest) = line.split_once(char::is_whitespace)?;
+            let rest = rest.trim_start();
+            // Count even a definition without a value when checking for duplicates.
+            let (key, value) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            (directive == "define" && key == name).then_some(value.trim_start())
+        });
+        match (values.next(), values.next()) {
+            (Some(value), None) => Ok(value),
+            _ => Err(format!("Expected one definition of {name}")),
+        }
+    };
     let number = |name| {
-        let value = field(header, name, "")?;
+        let value = definition(name)?;
         if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
             return Err(format!("Expected digits for {name}"));
         }
         Ok(value)
     };
-    let major = number("#define NMAP_MAJOR ")?;
-    let minor = number("#define NMAP_MINOR ")?;
-    let special = field(header, "#define NMAP_SPECIAL \"", "\"")?;
-    let build = number("#define NMAP_BUILD ")?
+    let major = number("NMAP_MAJOR")?;
+    let minor = number("NMAP_MINOR")?;
+    let special = definition("NMAP_SPECIAL")?
+        .strip_prefix('"')
+        .and_then(|value| value.strip_suffix('"'))
+        .ok_or("Expected a quoted NMAP_SPECIAL")?;
+    let build = number("NMAP_BUILD")?
         .parse()
         .map_err(|_| "Invalid build number")?;
     Ok(Version {
@@ -117,6 +134,37 @@ mod tests {
         assert_eq!((v.version.as_str(), v.build), ("6.02", 8));
         let beta = HEADER.replace("\"\"", "\"BETA2\"");
         assert_eq!(version(&beta).unwrap().version, "6.02BETA2");
+    }
+
+    #[test]
+    fn version_accepts_horizontal_spacing_and_matches_whole_names() {
+        let header = "  # define  NMAP_MAJOR\t6\r\n#define\tNMAP_MINOR  02\r\n\
+            #define NMAP_SPECIAL\t\"RC 1\"\r\n#\tdefine NMAP_BUILD 8\t\r\n\
+            #define NMAP_BUILD_LABEL other\n";
+        let v = version(header).unwrap();
+        assert_eq!((v.version.as_str(), v.build), ("6.02RC 1", 8));
+    }
+
+    #[test]
+    fn spacing_cannot_hide_a_second_version_declaration() {
+        for (duplicate, field) in [
+            ("#define NMAP_MAJOR\t7", "NMAP_MAJOR"),
+            ("# define NMAP_MINOR 03", "NMAP_MINOR"),
+            ("#define  NMAP_SPECIAL \"RC\"", "NMAP_SPECIAL"),
+            ("#define\tNMAP_BUILD 9", "NMAP_BUILD"),
+            ("#define NMAP_BUILD", "NMAP_BUILD"),
+        ] {
+            let error = version(&format!("{HEADER}{duplicate}\n")).err();
+            assert_eq!(error, Some(format!("Expected one definition of {field}")));
+        }
+    }
+
+    #[test]
+    fn version_suffix_requires_both_quotes() {
+        for invalid in ["RC", "\"RC", "RC\"", "\""] {
+            let error = version(&HEADER.replace("\"\"", invalid)).err();
+            assert_eq!(error.as_deref(), Some("Expected a quoted NMAP_SPECIAL"));
+        }
     }
 
     #[test]

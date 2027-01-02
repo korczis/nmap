@@ -65,17 +65,21 @@ clean checkout and keep the resulting directory with your release records.
 
 ```sh
 binary=./mcp/target/release/nmap-metadata
+verifier="$PWD/mcp/verify-install"
 receipt=$(mktemp -d)
 git rev-parse HEAD > "$receipt/commit"
 shasum -a 256 -b < "$binary" | cut -d' ' -f1 > "$receipt/binary.sha256"
 "$binary" --source-checksums > "$receipt/sources.sha256"
-mcp/verify-install "$binary" "$receipt"
+"$verifier" "$binary" "$receipt"
 ```
 
 After installation, check the exact file on your path against the saved receipt.
+You can run the verifier from any directory. It resolves Git revisions in the checkout
+containing the script. Relative paths to the executable and receipt start in your current
+directory.
 
 ```sh
-mcp/verify-install "$(command -v nmap-metadata)" "$receipt"
+"$verifier" "$(command -v nmap-metadata)" "$receipt"
 ```
 
 The verifier reads the executable without running it. It checks the file digest, the

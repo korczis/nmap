@@ -36,7 +36,7 @@ sed 's/README.md/other/' "$fixture/manifest" | reject "$verify"
 grep -Fxq "Source checksums do not match $commit" "$fixture/error"
 echo 'Invalid revisions and malformed or changed inputs rejected'
 
-check="$(dirname "$0")/../verify-install"
+check="$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd -P)/verify-install"
 receipt="$fixture/release receipt"
 installed="$fixture/installed reader"
 mkdir "$receipt"
@@ -45,6 +45,20 @@ cp "$fixture/manifest" "$receipt/sources.sha256"
 cp "$(command -v "$binary")" "$installed"
 shasum -a 256 -b < "$installed" | cut -d' ' -f1 > "$receipt/binary.sha256"
 "$check" "$installed" "$receipt" | grep -Fx "Installation matches the receipt for $commit"
+
+# Git belongs to the verifier checkout. File arguments belong to the caller.
+(
+  unset GIT_DIR GIT_WORK_TREE
+  cd "$fixture"
+  "$check" 'installed reader' 'release receipt'
+  git init -q --template= other
+  cd other
+  "$check" '../installed reader' '../release receipt' HEAD
+  GIT_DIR="$PWD/.git" GIT_WORK_TREE="$PWD" GIT_COMMON_DIR="$PWD/.git" \
+    GIT_OBJECT_DIRECTORY="$PWD/.git/objects" \
+    "$check" '../installed reader' '../release receipt'
+)
+
 reject "$check"
 reject "$check" "$installed" "$receipt" HEAD extra
 reject "$check" "$installed" "$receipt" --help

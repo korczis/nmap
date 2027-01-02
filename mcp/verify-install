@@ -20,7 +20,11 @@ for entry in commit binary.sha256 sources.sha256; do
   fi
 done
 
-export GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
+# Pin both Git lookups to this checkout without changing how caller paths resolve.
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+here=$(dirname "$0")
+GIT_DIR=$(git -C "$here/.." rev-parse --absolute-git-dir)
+export GIT_DIR GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
 commit=$(git rev-parse --verify --end-of-options "${3-HEAD}^{commit}")
 if ! printf '%s\n' "$commit" | cmp -s - "$receipt/commit"; then
   echo "Receipt does not match $commit" >&2
@@ -33,5 +37,5 @@ if ! printf '%s\n' "${digest%% *}" | cmp -s - "$receipt/binary.sha256"; then
   exit 1
 fi
 
-"$(dirname "$0")/verify-source" "$commit" < "$receipt/sources.sha256" > /dev/null
+"$here/verify-source" "$commit" < "$receipt/sources.sha256" > /dev/null
 echo "Installation matches the receipt for $commit"
